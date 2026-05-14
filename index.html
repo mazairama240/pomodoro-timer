@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ポモドーロタイマー</title>
+  <style>
+    :root {
+      --work-color: #e74c3c;
+      --break-color: #27ae60;
+      --bg: #1a1a2e;
+      --surface: #16213e;
+      --text: #eee;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      letter-spacing: 0.15em;
+      opacity: 0.7;
+    }
+
+    .mode-badge {
+      font-size: 0.85rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 4px 16px;
+      border-radius: 20px;
+      background: var(--work-color);
+      transition: background 0.5s;
+    }
+    .mode-badge.break { background: var(--break-color); }
+
+    .ring-container {
+      position: relative;
+      width: 260px;
+      height: 260px;
+    }
+
+    svg.ring {
+      width: 260px;
+      height: 260px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: #ffffff18;
+      stroke-width: 10;
+    }
+
+    .ring-fill {
+      fill: none;
+      stroke: var(--work-color);
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 753;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 1s linear, stroke 0.5s;
+    }
+    .ring-fill.break { stroke: var(--break-color); }
+
+    .time-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .time {
+      font-size: 3.8rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .session-label {
+      font-size: 0.8rem;
+      opacity: 0.5;
+      margin-top: 4px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 16px;
+    }
+
+    button {
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 600;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    button:active { transform: scale(0.95); }
+
+    .btn-main {
+      background: var(--work-color);
+      color: white;
+      padding: 14px 44px;
+      font-size: 1.1rem;
+      letter-spacing: 0.05em;
+      transition: background 0.5s;
+    }
+    .btn-main.break { background: var(--break-color); }
+
+    .btn-reset {
+      background: #ffffff18;
+      color: var(--text);
+      padding: 14px 20px;
+    }
+    .btn-reset:hover { background: #ffffff28; }
+
+    .stats {
+      display: flex;
+      gap: 40px;
+      background: var(--surface);
+      padding: 16px 40px;
+      border-radius: 16px;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      opacity: 0.5;
+      margin-top: 2px;
+      letter-spacing: 0.1em;
+    }
+
+    .settings {
+      display: flex;
+      gap: 24px;
+      font-size: 0.85rem;
+      opacity: 0.5;
+    }
+
+    .settings label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .settings input {
+      width: 42px;
+      background: #ffffff18;
+      border: none;
+      border-radius: 6px;
+      color: var(--text);
+      padding: 2px 6px;
+      font-size: 0.85rem;
+      text-align: center;
+    }
+
+    .sessions-dots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ffffff20;
+      transition: background 0.3s;
+    }
+    .dot.done { background: var(--work-color); }
+  </style>
+</head>
+<body>
+
+  <h1>🍅 ポモドーロタイマー</h1>
+
+  <div class="mode-badge" id="modeBadge">作業中</div>
+
+  <div class="ring-container">
+    <svg class="ring" viewBox="0 0 260 260">
+      <circle class="ring-bg" cx="130" cy="130" r="120"/>
+      <circle class="ring-fill" id="ringFill" cx="130" cy="130" r="120"/>
+    </svg>
+    <div class="time-display">
+      <div class="time" id="timeDisplay">25:00</div>
+      <div class="session-label" id="sessionLabel">セッション 1</div>
+    </div>
+  </div>
+
+  <div class="sessions-dots" id="dots"></div>
+
+  <div class="controls">
+    <button class="btn-main" id="startBtn" onclick="toggleTimer()">スタート</button>
+    <button class="btn-reset" onclick="resetTimer()">↺</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-value" id="completedStat">0</div>
+      <div class="stat-label">完了</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="totalMinStat">0</div>
+      <div class="stat-label">分集中</div>
+    </div>
+  </div>
+
+  <div class="settings">
+    <label>作業 <input type="number" id="workMin" value="25" min="1" max="60" onchange="applySettings()"> 分</label>
+    <label>短休憩 <input type="number" id="shortBreakMin" value="5" min="1" max="30" onchange="applySettings()"> 分</label>
+    <label>長休憩 <input type="number" id="longBreakMin" value="15" min="1" max="60" onchange="applySettings()"> 分</label>
+  </div>
+
+  <script>
+    const CIRCUMFERENCE = 2 * Math.PI * 120; // ~753.98
+
+    let workDuration = 25 * 60;
+    let shortBreak = 5 * 60;
+    let longBreak = 15 * 60;
+
+    let totalSeconds = workDuration;
+    let remaining = workDuration;
+    let running = false;
+    let interval = null;
+    let isBreak = false;
+    let sessionCount = 0;
+    let completedPomodoros = 0;
+    let totalFocusMinutes = 0;
+
+    const ringFill = document.getElementById('ringFill');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const sessionLabel = document.getElementById('sessionLabel');
+    const startBtn = document.getElementById('startBtn');
+    const modeBadge = document.getElementById('modeBadge');
+    const dotsContainer = document.getElementById('dots');
+
+    function applySettings() {
+      workDuration = parseInt(document.getElementById('workMin').value) * 60;
+      shortBreak = parseInt(document.getElementById('shortBreakMin').value) * 60;
+      longBreak = parseInt(document.getElementById('longBreakMin').value) * 60;
+      if (!running) resetTimer();
+    }
+
+    function buildDots() {
+      dotsContainer.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const d = document.createElement('div');
+        d.className = 'dot' + (i < completedPomodoros % 4 ? ' done' : '');
+        dotsContainer.appendChild(d);
+      }
+    }
+
+    function updateDisplay() {
+      const m = Math.floor(remaining / 60).toString().padStart(2, '0');
+      const s = (remaining % 60).toString().padStart(2, '0');
+      timeDisplay.textContent = `${m}:${s}`;
+
+      const progress = remaining / totalSeconds;
+      ringFill.style.strokeDashoffset = CIRCUMFERENCE * progress;
+      document.title = `${m}:${s} — ポモドーロ`;
+    }
+
+    function setMode(breakMode) {
+      isBreak = breakMode;
+      const isLong = !breakMode ? false : (completedPomodoros % 4 === 0 && completedPomodoros > 0);
+      totalSeconds = breakMode ? (isLong ? longBreak : shortBreak) : workDuration;
+      remaining = totalSeconds;
+
+      const breakLabel = isLong ? '長休憩' : '短休憩';
+      modeBadge.textContent = breakMode ? breakLabel : '作業中';
+      modeBadge.className = 'mode-badge' + (breakMode ? ' break' : '');
+      startBtn.className = 'btn-main' + (breakMode ? ' break' : '');
+      ringFill.className = 'ring-fill' + (breakMode ? ' break' : '');
+
+      if (!breakMode) sessionCount++;
+      sessionLabel.textContent = `セッション ${sessionCount}`;
+
+      ringFill.style.strokeDashoffset = 0;
+      updateDisplay();
+    }
+
+    function tick() {
+      if (remaining <= 0) {
+        clearInterval(interval);
+        running = false;
+        startBtn.textContent = 'スタート';
+        playBeep(!isBreak);
+
+        if (!isBreak) {
+          completedPomodoros++;
+          totalFocusMinutes += Math.round(workDuration / 60);
+          document.getElementById('completedStat').textContent = completedPomodoros;
+          document.getElementById('totalMinStat').textContent = totalFocusMinutes;
+          buildDots();
+          setTimeout(() => setMode(true), 800);
+        } else {
+          setTimeout(() => setMode(false), 800);
+        }
+        return;
+      }
+      remaining--;
+      updateDisplay();
+    }
+
+    function toggleTimer() {
+      if (running) {
+        clearInterval(interval);
+        running = false;
+        startBtn.textContent = 'スタート';
+      } else {
+        interval = setInterval(tick, 1000);
+        running = true;
+        startBtn.textContent = '一時停止';
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(interval);
+      running = false;
+      startBtn.textContent = 'スタート';
+      isBreak = false;
+      remaining = workDuration;
+      totalSeconds = workDuration;
+      modeBadge.textContent = '作業中';
+      modeBadge.className = 'mode-badge';
+      startBtn.className = 'btn-main';
+      ringFill.className = 'ring-fill';
+      ringFill.style.strokeDashoffset = 0;
+      updateDisplay();
+    }
+
+    function playBeep(isWorkEnd) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const notes = isWorkEnd ? [523, 659, 784, 1047] : [784, 659, 523];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.frequency.value = freq;
+          osc.type = 'sine';
+          gain.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.4);
+          osc.start(ctx.currentTime + i * 0.18);
+          osc.stop(ctx.currentTime + i * 0.18 + 0.4);
+        });
+      } catch(e) {}
+    }
+
+    // init
+    sessionCount = 1;
+    buildDots();
+    updateDisplay();
+  </script>
+</body>
+</html>
