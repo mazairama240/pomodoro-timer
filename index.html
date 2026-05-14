@@ -341,11 +341,18 @@
       isBreak = false;
       remaining = workDuration;
       totalSeconds = workDuration;
+      sessionCount = 1;
+      completedPomodoros = 0;
+      totalFocusMinutes = 0;
+      document.getElementById('completedStat').textContent = 0;
+      document.getElementById('totalMinStat').textContent = 0;
       modeBadge.textContent = '作業中';
       modeBadge.className = 'mode-badge';
       startBtn.className = 'btn-main';
       ringFill.className = 'ring-fill';
       ringFill.style.strokeDashoffset = 0;
+      sessionLabel.textContent = 'セッション 1';
+      buildDots();
       updateDisplay();
     }
 
